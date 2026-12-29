@@ -1,0 +1,10 @@
+{
+  "name": "tally",
+  "version": "0.1.0",
+  "description": "Lightweight, cookieless, self-hosted analytics on Cloudflare, built to be set up by agents",
+  "type": "module",
+  "license": "MIT",
+  "bin": { "tally": "bin/tally.mjs" },
+  "engines": { "node": ">=22.18" },
+  "scripts": { "test": "node --test test/*.test.ts" }
+}

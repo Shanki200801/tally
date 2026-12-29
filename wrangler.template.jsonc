@@ -1,0 +1,13 @@
+// `tally setup` turns this into wrangler.jsonc (which is git-ignored, as it is account specific).
+{
+  "name": "__NAME__",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "public", "binding": "ASSETS" },
+  "d1_databases": [{ "binding": "DB", "database_name": "__NAME__", "database_id": "__DATABASE_ID__" }],
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "7301", "simple": { "limit": 120, "period": 60 } }],
+  "triggers": { "crons": ["17 */6 * * *"] },
+  "vars": { "TZ_OFFSET_MIN": "__TZ_OFFSET__", "RETENTION_DAYS": "90" },
+  "observability": { "enabled": true }
+}
