@@ -14,7 +14,8 @@ function d1(sqlite: DatabaseSync): DB {
     all: async <T>() => ({ results: sqlite.prepare(sql).all(...(args as never[])) as T[] }),
     run: async () => sqlite.prepare(sql).run(...(args as never[])),
   });
-  return { prepare: (sql) => stmt(sql) };
+  // D1 runs a batch as one transaction; node:sqlite is synchronous, so starting them in order is the same.
+  return { prepare: (sql) => stmt(sql), batch: (stmts) => Promise.all(stmts.map((s) => s.run())) };
 }
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36';
@@ -58,6 +59,12 @@ test('a visit with two pages becomes one session with a path and active time', a
   assert.equal(s.journeys[0].trail, '/ → /post');
   assert.equal(s.events[0].name, 'outbound');
   assert.equal(s.live, 1);
+});
+
+test('two pings arriving together count the time once', async () => {
+  await hit({ t: 'view', id: 'a', p: '/' });
+  await Promise.all([hit({ t: 'ping', id: 'a', a: 6000, d: 50 }), hit({ t: 'ping', id: 'a', a: 6000, d: 50 })]);
+  assert.equal((await stats()).totals.session_ms, 6000);
 });
 
 test('different visitors are counted apart and no IP is stored', async () => {

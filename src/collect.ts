@@ -73,17 +73,21 @@ export async function collect(req: Request, env: Env, now = Date.now()): Promise
   if (type === 'ping') {
     const id = str(hit.id, 64);
     if (!id) return 400;
-    const prev = await env.DB.prepare('SELECT session, active_ms FROM pageviews WHERE id = ? AND site = ?')
-      .bind(id, siteId).first<{ session: string; active_ms: number }>();
-    if (!prev) return 204;
-    const active = Math.max(Math.round(num(hit.a, 4 * 3600_000)), prev.active_ms);
-    await env.DB.prepare(
-      `UPDATE pageviews SET active_ms = ?, scroll = MAX(scroll, ?), lcp = COALESCE(?, lcp), cls = COALESCE(?, cls)
-       WHERE id = ?`,
-    ).bind(active, Math.round(num(hit.d, 100)), num(hit.lcp, 120_000) || null,
-      typeof hit.cls === 'number' ? num(hit.cls, 10) : null, id).run();
-    await env.DB.prepare('UPDATE sessions SET active_ms = active_ms + ?, last = MAX(last, ?) WHERE id = ?')
-      .bind(active - prev.active_ms, now, prev.session).run();
+    const active = Math.round(num(hit.a, 4 * 3600_000));
+    // Leaving a page fires two pings at once, so the session gets only what the page does not have yet.
+    // A batch is one transaction: the second ping sees the first one's write and adds nothing.
+    await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE sessions SET active_ms = sessions.active_ms + MAX(0, ?1 - p.active_ms), last = MAX(sessions.last, ?2)
+         FROM (SELECT session, active_ms FROM pageviews WHERE id = ?3 AND site = ?4) AS p
+         WHERE sessions.id = p.session`,
+      ).bind(active, now, id, siteId),
+      env.DB.prepare(
+        `UPDATE pageviews SET active_ms = MAX(active_ms, ?), scroll = MAX(scroll, ?), lcp = COALESCE(?, lcp),
+           cls = COALESCE(?, cls) WHERE id = ? AND site = ?`,
+      ).bind(active, Math.round(num(hit.d, 100)), num(hit.lcp, 120_000) || null,
+        typeof hit.cls === 'number' ? num(hit.cls, 10) : null, id, siteId),
+    ]);
     return 204;
   }
 

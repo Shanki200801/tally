@@ -7,6 +7,7 @@ export interface Stmt {
 
 export interface DB {
   prepare(sql: string): Stmt;
+  batch(statements: Stmt[]): Promise<unknown>;
 }
 
 export interface Env {
