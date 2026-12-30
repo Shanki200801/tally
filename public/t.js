@@ -24,9 +24,11 @@
   function send(data) {
     data.s = site;
     var body = JSON.stringify(data);
-    if (!(navigator.sendBeacon && navigator.sendBeacon(api, body))) {
+    // A keepalive fetch outlives the page like a beacon does. Some browsers and blockers accept a
+    // beacon and then silently drop it, so the beacon is only for browsers without keepalive.
+    if (window.Request && 'keepalive' in Request.prototype) {
       fetch(api, { method: 'POST', body: body, keepalive: true, mode: 'no-cors' }).catch(function () {});
-    }
+    } else if (navigator.sendBeacon) navigator.sendBeacon(api, body);
   }
   function path() { return location.pathname + (hashMode ? location.hash.split('?')[0] : ''); }
   function event(name, detail) { send({ t: 'event', n: String(name), x: detail, p: path() }); }
