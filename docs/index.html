@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tally: self-hosted analytics for all your side projects</title>
+<meta name="description" content="One Cloudflare Worker, one script tag per site, one dashboard. Cookieless web analytics that a coding agent can set up for you.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--paper:#f7f9fd;--sheet:#fff;--rule:#dde5f3;--ink:#1d2a5b;--mute:#53608a;--pen:#cc2340;--code:#1d2a5b;--on-code:#eef1fb}
+@media (prefers-color-scheme:dark){:root{--paper:#131a33;--sheet:#1a2342;--rule:#2a355c;--ink:#e9edfb;--mute:#a3adce;--pen:#ff6b7d;--code:#0c1125;--on-code:#e9edfb}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+.page{max-width:960px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:Charter,"Iowan Old Style","Bitstream Charter",Georgia,serif;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(34px,6vw,58px);letter-spacing:-.015em;margin:0 0 18px;max-width:16ch}
+h2{font-size:28px;margin:72px 0 14px}
+h3{font-size:19px;margin:0 0 4px}
+p{max-width:64ch;margin:0 0 14px}
+a{color:inherit;text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--pen);outline-offset:3px}
+nav{display:flex;gap:18px;align-items:center;padding:18px 0 48px}
+nav img{width:30px;height:30px}
+nav b{font-family:Charter,Georgia,serif;font-size:21px;margin-right:auto;margin-left:-8px}
+.lede{font-size:19px;color:var(--mute)}
+.prompt{background:var(--code);color:var(--on-code);border-radius:8px;padding:16px 18px;display:flex;gap:16px;align-items:flex-start;margin:22px 0 8px}
+.prompt code{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+code,pre{font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+button{font:inherit;font-size:14px;cursor:pointer;background:transparent;color:inherit;border:1px solid currentColor;border-radius:6px;padding:3px 12px}
+.small{font-size:14px;color:var(--mute)}
+/* the tally sheet: ruled paper with a red margin line */
+.sheet{margin-top:52px;border:1px solid var(--rule);background:var(--sheet);position:relative;padding:0 18px 0 62px}
+.sheet::before{content:"";position:absolute;top:0;bottom:0;left:44px;width:2px;background:var(--pen);opacity:.45}
+.sheet h2{margin:0;font-size:21px;line-height:72px}
+.row{display:grid;grid-template-columns:240px 1fr;gap:18px;min-height:88px;align-items:center;border-top:1px solid var(--rule);margin-right:-18px;padding:12px 18px 12px 0}
+.row b{font-variant-numeric:tabular-nums;font-size:22px}
+.row span{display:block;font-size:13px;color:var(--mute);line-height:1.3}
+.marks{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;min-height:44px;padding:12px 0}
+.marks svg{width:46px;height:44px;fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linecap:round}
+.marks svg .five{stroke:var(--pen)}
+.marks svg path:last-child{animation:draw .35s ease-out both}
+@keyframes draw{from{stroke-dasharray:60;stroke-dashoffset:60}to{stroke-dasharray:60;stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.marks svg path:last-child{animation:none}}
+.uses{display:grid;gap:26px 40px;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));margin-top:24px}
+.uses p{color:var(--mute);margin:0}
+figure{margin:24px 0 0}
+figure img{width:100%;height:auto;border:1px solid var(--rule);border-radius:8px;display:block}
+ol{padding-left:22px;max-width:68ch}ol li{margin-bottom:10px}
+.two{display:grid;gap:0 48px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.two h3{margin-top:12px}ul{padding-left:20px;margin:8px 0}
+pre{background:var(--code);color:var(--on-code);border-radius:8px;padding:16px 18px;overflow-x:auto}
+footer{border-top:1px solid var(--rule);margin-top:80px;padding:24px 0 48px;color:var(--mute);font-size:14px}
+@media (max-width:560px){.sheet{padding-left:40px}.sheet::before{left:24px}.row{grid-template-columns:1fr;gap:0}.sheet h2{line-height:1.3;padding:20px 0 8px}}
+</style>
+</head>
+<body>
+<div class="page">
+<nav>
+  <img src="favicon.svg" alt="">
+  <b>tally</b>
+  <a href="#setup">Set up</a>
+  <a href="https://github.com/Shanki200801/tally">GitHub</a>
+</nav>
+
+<main>
+<h1>One dashboard for every project you&rsquo;ve shipped</h1>
+<p class="lede">tally is web analytics you host yourself: one Cloudflare Worker, one <code>&lt;script&gt;</code> tag per site. It works whether the site lives on GitHub Pages, Vercel, Netlify, Render, Cloudflare or your own server, and your coding agent can set it all up.</p>
+
+<p class="small">Give your agent this:</p>
+<div class="prompt">
+  <code id="prompt">Clone https://github.com/Shanki200801/tally, read AGENTS.md, set it up, and add it to my project.</code>
+  <button type="button" id="copy">Copy</button>
+</div>
+<p class="small">You need a Cloudflare account. The free plan is enough for side projects.</p>
+
+<section class="sheet" aria-label="Live example of what tally counts">
+  <h2>What it would count for your visit</h2>
+  <div class="row"><div><b id="n-time">0</b><span>seconds active. It stops when you switch tabs or walk away.</span></div><div class="marks" id="m-time" aria-hidden="true"></div></div>
+  <div class="row"><div><b id="n-click">0</b><span>clicks. Click anywhere.</span></div><div class="marks" id="m-click" aria-hidden="true"></div></div>
+  <div class="row"><div><b id="n-scroll">0%</b><span>of this page seen. One mark per tenth.</span></div><div class="marks" id="m-scroll" aria-hidden="true"></div></div>
+</section>
+<p class="small">These marks are drawn in your browser to show the idea; they are not the dashboard.</p>
+
+<h2>When it fits</h2>
+<div class="uses">
+  <div><h3>Projects scattered across hosts</h3><p>A portfolio on Vercel, docs on GitHub Pages, an app on Render. Their numbers land in one list, so you can see which ones anyone uses.</p></div>
+  <div><h3>You shipped it and want to know if it&rsquo;s read</h3><p>Where visitors came from, which page they entered on, how long they actually read, how far they scrolled.</p></div>
+  <div><h3>No cookie banner plumbing</h3><p>No cookies and nothing stored to identify a visitor. Whether you still need a notice depends on where you are.</p></div>
+  <div><h3>An agent does your chores</h3><p>A bundled skill finds the right file, adds the tag, checks that it arrived and reads the stats back to you.</p></div>
+</div>
+
+<h2>The dashboard</h2>
+<p>Every site on one screen, and one click into any of them.</p>
+<figure><img src="dashboard.png" alt="tally dashboard for one site, showing visitors, page views, active time, pages, referrers and countries" loading="lazy"><figcaption class="small">Sample data.</figcaption></figure>
+
+<h2>How it works</h2>
+<ol>
+  <li>A small script on your page sends a page view, then how long it was active and how far it was scrolled.</li>
+  <li>A Worker in your Cloudflare account turns those into sessions and stores them in your D1 database.</li>
+  <li>The same Worker serves the dashboard, behind a password only you have. The <code>tally</code> command reads the same numbers.</li>
+</ol>
+
+<h2>What it keeps, and what it never does</h2>
+<div class="two">
+  <div>
+    <h3>Records</h3>
+    <ul>
+      <li>Visitors, views, sessions, bounce rate</li>
+      <li>Active time and scroll depth</li>
+      <li>Entry, exit and the path between pages</li>
+      <li>Referrer, campaign, country, device, browser</li>
+      <li>Outbound links, downloads, your own events</li>
+      <li>Load speed and JavaScript errors</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Never</h3>
+    <ul>
+      <li>Sets a cookie</li>
+      <li>Stores an IP address</li>
+      <li>Records your screen, keystrokes or form input</li>
+      <li>Keeps query strings; id-like parts of a path are hidden</li>
+      <li>Sends data to anyone but your own Cloudflare account</li>
+    </ul>
+  </div>
+</div>
+
+<h2>Know before you use it</h2>
+<ul>
+  <li>Someone who returns the next day counts as a new visitor. That is the price of no cookies.</li>
+  <li>Ad blockers hide some visitors, so read counts as a minimum.</li>
+  <li>The free plan suits roughly low tens of thousands of page views a day.</li>
+  <li>The collection address is public. Origin checks and a rate limit stop casual junk, not a determined sender.</li>
+  <li>Raw visits are kept for 90 days, daily totals for good.</li>
+</ul>
+
+<h2 id="setup">Set it up by hand</h2>
+<pre>git clone https://github.com/Shanki200801/tally && cd tally
+npx wrangler login
+node bin/tally.mjs setup
+./scripts/install.sh
+tally add blog --domain me.github.io   # prints the tag to paste</pre>
+<p>To leave your own visits out, open any tracked page once with <code>?tally=ignore</code>.</p>
+</main>
+
+<footer>MIT licensed. <a href="https://github.com/Shanki200801/tally">Source on GitHub</a>. This page counts its visits with tally.</footer>
+</div>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var STROKES = ['M8 6C7 18 9 28 8 38', 'M17 5C18 16 16 28 17 39', 'M26 6C25 17 27 27 26 38', 'M35 5C36 18 34 27 35 39', 'M2 32C14 27 28 19 44 12'];
+  function draw(id, count) {
+    var box = document.getElementById(id);
+    var have = +box.dataset.n || 0;
+    // Keep the sheet short: after 60 marks the row starts over, the number keeps the total.
+    var shown = count > 60 ? (count - 1) % 60 + 1 : count;
+    if (shown < have) { box.textContent = ''; have = 0; }
+    for (var i = have; i < shown; i++) {
+      if (i % 5 === 0) {
+        var svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 46 44');
+        box.appendChild(svg);
+      }
+      var path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', STROKES[i % 5]);
+      if (i % 5 === 4) path.setAttribute('class', 'five');
+      box.lastChild.appendChild(path);
+    }
+    box.dataset.n = shown;
+  }
+
+  var seconds = 0, clicks = 0, depth = 0, lastInput = Date.now();
+  setInterval(function () {
+    if (document.visibilityState !== 'visible' || Date.now() - lastInput > 60000) return;
+    draw('m-time', ++seconds);
+    document.getElementById('n-time').textContent = seconds;
+  }, 1000);
+  ['mousemove', 'keydown', 'pointerdown', 'scroll', 'touchstart'].forEach(function (name) {
+    addEventListener(name, function () { lastInput = Date.now(); }, { passive: true });
+  });
+  addEventListener('click', function () {
+    draw('m-click', ++clicks);
+    document.getElementById('n-click').textContent = clicks;
+  });
+  function scrolled() {
+    var pct = Math.min(100, Math.round((scrollY + innerHeight) / document.documentElement.scrollHeight * 100));
+    if (pct <= depth) return;
+    depth = pct;
+    draw('m-scroll', Math.floor(depth / 10));
+    document.getElementById('n-scroll').textContent = depth + '%';
+  }
+  addEventListener('scroll', scrolled, { passive: true });
+  addEventListener('load', scrolled);
+
+  document.getElementById('copy').addEventListener('click', function () {
+    var button = this;
+    navigator.clipboard.writeText(document.getElementById('prompt').textContent).then(function () {
+      button.textContent = 'Copied';
+      setTimeout(function () { button.textContent = 'Copy'; }, 2000);
+    }, function () { button.textContent = 'Select the text to copy'; });
+  });
+})();
+</script>
+<script defer src="https://tally.shashank200801.workers.dev/t.js" data-site="tally-site" data-clicks="all"></script>
+</body>
+</html>

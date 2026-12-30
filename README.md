@@ -1,4 +1,6 @@
-# tally
+# <img src="docs/favicon.svg" width="28" alt=""> tally
+
+**[shanki200801.github.io/tally](https://shanki200801.github.io/tally/)**
 
 Lightweight, cookieless web analytics you host yourself, built so a coding agent can set it up.
 One Cloudflare Worker, one D1 database, one `<script>` tag per site, one dashboard for everything,
